@@ -1080,11 +1080,19 @@ unsafe extern "C" {
     ) -> bool;
 
     /// Bevel as [`bms_bevel`], but with `profile_type` forced to CUSTOM and
-    /// the supplied `custom_profile` driving the segment shape. The scalar
-    /// `profile` factor does not apply on this path. `custom_profile` must be a
-    /// live pointer from one of the `bms_curveprofile_new_*` constructors; the
-    /// bevel refreshes the profile's internal sample table itself, so no prior
+    /// the supplied `custom_profile` driving the segment shape.
+    /// `custom_profile` must be a live pointer from one of the
+    /// `bms_curveprofile_new_*` constructors; the bevel refreshes the
+    /// profile's internal sample table itself, so no prior
     /// [`bms_curveprofile_init`] is required.
+    ///
+    /// `profile` is the superellipse shape factor and is forwarded verbatim;
+    /// callers should keep it within `0.0..=1.0` (0.0 square-in, 0.5 circular,
+    /// 1.0 square-out), as values outside that range are not clamped. On this
+    /// path it does not shape the bevel's own segments — the curve does — but
+    /// it still drives the sub-paths that read it directly, most notably the
+    /// miter chain spacing when `miter_outer` / `miter_inner` are non-sharp.
+    /// Pass `0.5` for a result governed purely by the custom curve.
     ///
     /// Returns false only if the underlying entry could not run; the
     /// `offset <= 0.0` case returns true as a no-op. Output geometry is mutated
@@ -1101,6 +1109,7 @@ unsafe extern "C" {
         offset: f32,
         offset_type: c_int,
         segments: c_int,
+        profile: f32,
         custom_profile: *const CurveProfile,
         affect: c_int,
         clamp_overlap: bool,

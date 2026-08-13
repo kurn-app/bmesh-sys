@@ -2938,12 +2938,20 @@ extern "C"
      * BM_mesh_bevel's profile-shape argument (hard-wired null by the plain
      * bevel shims). The element-buffer flushing, normal refresh and tool-flag
      * bracket mirror `bms_bevel_weighted`; per-element weighting stays off.
+     *
+     * The scalar `profile` is passed through unchanged. Under the CUSTOM
+     * profile type the curve supplies the bevel's own segment spacing, but the
+     * scalar still feeds the superellipse exponent that the remaining sub-paths
+     * derive from it — chiefly the separate miter profile spacing built when
+     * either miter mode is non-sharp. 0.5 (circular) leaves those sub-paths at
+     * their neutral shape.
      */
     bool bms_bevel_custom_profile(BMesh *bm,
                                   BMHeader **geom, int geom_len,
                                   float offset,
                                   int offset_type,
                                   int segments,
+                                  float profile,
                                   const CurveProfile *custom_profile,
                                   int affect,
                                   bool clamp_overlap,
@@ -3010,7 +3018,7 @@ extern "C"
                       offset_type,
                       BEVEL_PROFILE_CUSTOM,
                       segments,
-                      /*profile=*/0.5f,
+                      profile,
                       affect != 0,
                       /*use_weights=*/false,
                       /*limit_offset=*/clamp_overlap,

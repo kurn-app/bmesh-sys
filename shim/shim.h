@@ -789,8 +789,15 @@ extern "C"
      * forwarded as the profile shape. `custom_profile` must be a live pointer
      * from the `bms_curveprofile_new_*` helpers; the bevel refreshes the
      * profile's internal sample table for the resolved segment count itself,
-     * so no prior `bms_curveprofile_init` is required. The scalar `profile`
-     * argument is ignored on the CUSTOM path.
+     * so no prior `bms_curveprofile_init` is required.
+     *
+     * The scalar `profile` (the superellipse shape factor, valid range
+     * 0..1: 0 = square-in, 0.5 = circular, 1 = square-out) is forwarded
+     * verbatim. It does not shape the bevel's own segments on the CUSTOM
+     * path — the curve does that — but it still governs the sub-paths that
+     * read it directly, most notably the separate superellipse spacing used
+     * for the miter chains when `miter_outer` / `miter_inner` are not sharp.
+     * Pass 0.5 for a result driven purely by the custom curve.
      *
      * Parameter surface, element-buffer semantics (manifold-edge gating),
      * normal refresh, and the `offset <= 0` no-op all match `bms_bevel`.
@@ -801,6 +808,7 @@ extern "C"
                                   float offset,
                                   int offset_type,
                                   int segments,
+                                  float profile,
                                   const CurveProfile *custom_profile,
                                   int affect,
                                   bool clamp_overlap,
