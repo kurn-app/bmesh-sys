@@ -34,6 +34,7 @@
 #include "BLI_polyfill_2d_beautify.h"
 #include "BLI_span.hh"
 #include "DNA_customdata_types.h"
+#include "DNA_meshdata_types.h"
 #include "DNA_modifier_types.h"
 #include "MEM_guardedalloc.h"
 /* The convex-hull engine's C-API glue: flat accessors over the engine's
@@ -43,6 +44,7 @@
 #include <array>
 #include <cstdint>
 #include <cstring>
+#include <vector>
 
 using namespace blender; // NOLINT(google-build-using-namespace)
 
@@ -1526,6 +1528,130 @@ extern "C"
         default:
             return false;
         }
+    }
+
+    /* ---- Deform-weight (vertex group) layer, CD_MDEFORMVERT ---- */
+
+    static inline MDeformVert *bms_deform_at(const BMVert *v, int offset)
+    {
+        return static_cast<MDeformVert *>(
+            static_cast<void *>(static_cast<char *>(v->head.data) + offset));
+    }
+
+    int bms_deform_layer_ensure(BMesh *bm)
+    {
+        if (!CustomData_has_layer(&bm->vdata, CD_MDEFORMVERT))
+        {
+            BM_data_layer_add(bm, &bm->vdata, CD_MDEFORMVERT);
+        }
+        return CustomData_get_offset(&bm->vdata, CD_MDEFORMVERT);
+    }
+
+    int bms_deform_layer_offset(BMesh *bm)
+    {
+        return CustomData_get_offset(&bm->vdata, CD_MDEFORMVERT);
+    }
+
+    void bms_vert_deform_set(BMVert *v,
+                             int offset,
+                             const unsigned int *groups,
+                             const float *weights,
+                             int count)
+    {
+        MDeformVert *dvert = bms_deform_at(v, offset);
+        if (dvert->dw)
+        {
+            MEM_delete(dvert->dw);
+        }
+        dvert->dw = nullptr;
+        dvert->totweight = 0;
+        if (count <= 0)
+        {
+            return;
+        }
+        MDeformWeight *entries =
+            MEM_new_array_uninitialized<MDeformWeight>(size_t(count), "bms_vert_deform_set");
+        for (int i = 0; i < count; i++)
+        {
+            entries[i].def_nr = groups[i];
+            entries[i].weight = weights[i];
+        }
+        dvert->dw = entries;
+        dvert->totweight = count;
+    }
+
+    int bms_vert_deform_get(const BMVert *v,
+                            int offset,
+                            unsigned int *out_groups,
+                            float *out_weights,
+                            int out_cap)
+    {
+        const MDeformVert *dvert = bms_deform_at(v, offset);
+        const int len = dvert->totweight;
+        const int written = len < out_cap ? len : out_cap;
+        for (int i = 0; i < written; i++)
+        {
+            out_groups[i] = dvert->dw[i].def_nr;
+            out_weights[i] = dvert->dw[i].weight;
+        }
+        return len;
+    }
+
+    int bms_deform_read_all(BMesh *bm,
+                            int offset,
+                            int *out_row_lens,
+                            int out_row_lens_cap,
+                            unsigned int *out_groups,
+                            float *out_weights,
+                            int out_entries_cap)
+    {
+        if (offset < 0)
+        {
+            return -1;
+        }
+        BMIter iter;
+        BMVert *v;
+        int total = 0;
+        BM_ITER_MESH(v, &iter, bm, BM_VERTS_OF_MESH)
+        {
+            total += bms_deform_at(v, offset)->totweight;
+        }
+        if (out_row_lens_cap < bm->totvert || out_entries_cap < total)
+        {
+            return total;
+        }
+        int row = 0;
+        int cursor = 0;
+        BM_ITER_MESH(v, &iter, bm, BM_VERTS_OF_MESH)
+        {
+            const MDeformVert *dvert = bms_deform_at(v, offset);
+            out_row_lens[row++] = dvert->totweight;
+            for (int i = 0; i < dvert->totweight; i++)
+            {
+                out_groups[cursor] = dvert->dw[i].def_nr;
+                out_weights[cursor] = dvert->dw[i].weight;
+                cursor++;
+            }
+        }
+        return total;
+    }
+
+    void bms_vert_data_interp(BMesh *bm,
+                              BMVert *const *sources,
+                              const float *weights,
+                              int count,
+                              BMVert *dst)
+    {
+        if (count <= 0)
+        {
+            return;
+        }
+        std::vector<const void *> blocks(size_t(count), nullptr);
+        for (int i = 0; i < count; i++)
+        {
+            blocks[i] = sources[i]->head.data;
+        }
+        CustomData_bmesh_interp(&bm->vdata, blocks.data(), weights, count, dst->head.data);
     }
 
     /* ---- Extrude (BMesh operator: extrude_face_region) ---- */

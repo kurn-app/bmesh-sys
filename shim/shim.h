@@ -2933,6 +2933,77 @@ extern "C"
      * register one). Read-only — never mutates the CustomData block. */
     int bms_layer_find_offset_named(BMesh *bm, int domain, int type, const char *name);
 
+    /* ---- Deform-weight (vertex group) layer, `CD_MDEFORMVERT`. ----
+     *
+     * Each vertex's value in this layer is a variable-length list of
+     * (group index, weight) entries. The layer type is a singleton: a
+     * custom-data domain holds at most one such layer, and it carries no
+     * name. Group indices are plain unsigned integers; the mesh kernel
+     * attaches no meaning to them (group names live outside the mesh). */
+
+    /* Add the deform-weight layer to the vertex domain if it is absent.
+     * Returns the layer's byte offset inside a vertex's custom-data block
+     * (the existing layer's offset when one is already present), or -1 on
+     * failure. Every vertex starts with an empty entry list. */
+    int bms_deform_layer_ensure(BMesh *bm);
+
+    /* Byte offset of the vertex domain's deform-weight layer, or -1 if the
+     * mesh has none. Read-only. */
+    int bms_deform_layer_offset(BMesh *bm);
+
+    /* Replace vertex `v`'s entry list with `count` entries, stored in the
+     * given order: entry i is (`groups[i]`, `weights[i]`). The list is
+     * stored verbatim, with no validation — duplicate group indices,
+     * negative weights and weights above 1 are kept as given. `count == 0`
+     * empties the list (the arrays may then be null). `offset` is the value
+     * `bms_deform_layer_ensure` returned. */
+    void bms_vert_deform_set(BMVert *v,
+                             int offset,
+                             const unsigned int *groups,
+                             const float *weights,
+                             int count);
+
+    /* Read vertex `v`'s entry list in stored order. Writes the first
+     * `min(count, out_cap)` entries to `out_groups` / `out_weights` and
+     * returns the list's full length, so a call with `out_cap == 0` (and
+     * null buffers) probes the length. */
+    int bms_vert_deform_get(const BMVert *v,
+                            int offset,
+                            unsigned int *out_groups,
+                            float *out_weights,
+                            int out_cap);
+
+    /* Read every vertex's entry list in `BM_ITER_MESH` vertex order (the
+     * order `bms_snapshot` writes vertices in). `out_row_lens[i]` receives
+     * vertex i's list length; the entries of all lists are written back to
+     * back, in stored order, to `out_groups` / `out_weights`.
+     *
+     * Returns the total entry count across all vertices, or -1 if `offset`
+     * is negative. Nothing is written unless `out_row_lens_cap` is at least
+     * the vertex count and `out_entries_cap` at least the returned total, so
+     * a first call with zero capacities sizes the buffers. */
+    int bms_deform_read_all(BMesh *bm,
+                            int offset,
+                            int *out_row_lens,
+                            int out_row_lens_cap,
+                            unsigned int *out_groups,
+                            float *out_weights,
+                            int out_entries_cap);
+
+    /* Blend the vertex-domain custom data of `count` source vertices into
+     * `dst`, running each layer type's own interpolation with the given
+     * per-source `weights` (BMesh's block blend for the vertex domain).
+     * Layer types that define no interpolation are left untouched on
+     * `dst`. `weights` may be null, which blends with uniform weights
+     * `1 / count`. `dst` may also appear among `sources`; every layer reads
+     * its sources before writing the destination. Does nothing when
+     * `count <= 0`. */
+    void bms_vert_data_interp(BMesh *bm,
+                              BMVert *const *sources,
+                              const float *weights,
+                              int count,
+                              BMVert *dst);
+
     /* Invoke BMesh's `bridge_loops` operator on the supplied edge set.
      * Builds geometry spanning two or more edge loops. The input slots map
      * directly onto the operator's BMOP slots:

@@ -4067,6 +4067,75 @@ unsafe extern "C" {
         out_bytes: *mut u8,
         out_bytes_cap: c_int,
     ) -> bool;
+
+    // ---- Deform-weight (vertex group) layer, `CD_MDEFORMVERT` ----
+    //
+    // Each vertex's value is a variable-length list of (group index, weight)
+    // entries. The layer type is a singleton (at most one per domain) and
+    // carries no name; group indices are plain `u32`s with no meaning to the
+    // mesh kernel.
+
+    /// Add the deform-weight layer to the vertex domain if it is absent.
+    /// Returns its byte offset in a vertex's custom-data block (the existing
+    /// layer's offset when already present), or `-1` on failure. Every vertex
+    /// starts with an empty entry list.
+    pub fn bms_deform_layer_ensure(bm: *mut BMesh) -> c_int;
+
+    /// Byte offset of the vertex domain's deform-weight layer, or `-1` when
+    /// the mesh has none. Read-only.
+    pub fn bms_deform_layer_offset(bm: *mut BMesh) -> c_int;
+
+    /// Replace `v`'s entry list with `count` entries stored in the given
+    /// order (`groups[i]`, `weights[i]`). Stored verbatim: duplicate groups,
+    /// negative weights and weights above 1 are kept. `count == 0` empties
+    /// the list (the pointers may then be null).
+    pub fn bms_vert_deform_set(
+        v: *mut BMVert,
+        offset: c_int,
+        groups: *const u32,
+        weights: *const f32,
+        count: c_int,
+    );
+
+    /// Read `v`'s entry list in stored order. Writes the first
+    /// `min(len, out_cap)` entries and returns the full length; call with
+    /// `out_cap == 0` and null buffers to probe the length.
+    pub fn bms_vert_deform_get(
+        v: *const BMVert,
+        offset: c_int,
+        out_groups: *mut u32,
+        out_weights: *mut f32,
+        out_cap: c_int,
+    ) -> c_int;
+
+    /// Read every vertex's entry list in `BM_ITER_MESH` vertex order (the
+    /// order `bms_snapshot` writes vertices in): `out_row_lens[i]` is vertex
+    /// `i`'s list length and the entries follow back to back in stored order.
+    /// Returns the total entry count, or `-1` for a negative `offset`.
+    /// Nothing is written unless `out_row_lens_cap >= totvert` and
+    /// `out_entries_cap >=` the returned total.
+    pub fn bms_deform_read_all(
+        bm: *mut BMesh,
+        offset: c_int,
+        out_row_lens: *mut c_int,
+        out_row_lens_cap: c_int,
+        out_groups: *mut u32,
+        out_weights: *mut f32,
+        out_entries_cap: c_int,
+    ) -> c_int;
+
+    /// Blend the vertex-domain custom data of `count` source vertices into
+    /// `dst`, running each layer type's own interpolation with the per-source
+    /// `weights` (null = uniform `1 / count`). Layer types with no
+    /// interpolation are left untouched on `dst`. `dst` may be one of the
+    /// sources. No-op when `count <= 0`.
+    pub fn bms_vert_data_interp(
+        bm: *mut BMesh,
+        sources: *const *mut BMVert,
+        weights: *const f32,
+        count: c_int,
+        dst: *mut BMVert,
+    );
 }
 
 // ---- Region-inset customdata-merge trace ----

@@ -6,6 +6,7 @@
 #include <cstdio>
 
 #include "DNA_customdata_types.h"
+#include "DNA_meshdata_types.h"
 
 extern "C"
 {
@@ -75,17 +76,27 @@ namespace blender
         return 0;
     }
 
-    /* BKE_defvert_find_weight — vertex-group weight lookup from BKE_deform.cc.
-     * Used by tools/bmesh_wireframe.cc inside a `if (cd_dvert_offset != -1)`
-     * branch that's only reached when a CD_MDEFORMVERT customdata layer is
-     * present. The operator-level entry point (bmo_wireframe_exec) passes
-     * `defgrp_index = -1`, which the algorithm uses to skip vertex-group
-     * weighting entirely; we never register a CD_MDEFORMVERT layer in any
-     * A/B test. Stub returns 1.0 (the "no weighting" default). */
-    struct MDeformVert;
-    float BKE_defvert_find_weight(const MDeformVert * /*dvert*/, int /*defgroup*/)
+    /* BKE_defvert_find_weight — vertex-group weight lookup (not vendored).
+     * Read by the wireframe and bevel tools only when their caller supplies
+     * a vertex-group index; the operator entry points pass "no group", so
+     * the operator layer never reaches it. Implemented with the deform
+     * layer's lookup semantics so a direct tool caller gets the right
+     * answer: the weight of the first entry naming `defgroup`, or 0.0 when
+     * the vertex is not in that group (or the input is invalid). */
+    float BKE_defvert_find_weight(const MDeformVert *dvert, int defgroup)
     {
-        return 1.0f;
+        if (dvert == nullptr || defgroup < 0)
+        {
+            return 0.0f;
+        }
+        for (int i = 0; i < dvert->totweight; i++)
+        {
+            if (dvert->dw[i].def_nr == static_cast<unsigned int>(defgroup))
+            {
+                return dvert->dw[i].weight;
+            }
+        }
+        return 0.0f;
     }
 
     /* BKE_curve_forward_diff_bezier — cubic-Bezier forward-difference sampler
