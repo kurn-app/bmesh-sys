@@ -367,6 +367,27 @@ extern "C"
                                          bool use_normal_flip,
                                          BMHeader **out_buf, int out_cap);
 
+    /* Runs BMesh's `extrude_face_region` operator with every input slot except  */
+    /* `use_select_history` exposed. `geom` is a type-erased element buffer       */
+    /* (%eb) of `geom_len` BMHeader* that may mix vert / edge / face pointers;    */
+    /* `edges_exclude` populates the `edges_exclude` mapping slot (null with      */
+    /* edges_exclude_len == 0 for none). The five booleans are forwarded          */
+    /* verbatim to the slots of the same name. Face normals are refreshed before  */
+    /* the operator runs, since the use_dissolve_ortho_edges pass reads cached    */
+    /* face normals. No element is killed or edited after the op. Up to `out_cap` */
+    /* `geom.out` pointers are copied into `out_buf`, which may be null (nothing  */
+    /* is written then). Returns the total `geom.out` element count (which may   */
+    /* exceed `out_cap`), or -1 if the operator rejected the input.               */
+    int bms_extrude_face_region_full(BMesh *bm,
+                                     BMHeader **geom, int geom_len,
+                                     BMEdge **edges_exclude, int edges_exclude_len,
+                                     bool use_keep_orig,
+                                     bool use_normal_flip,
+                                     bool use_normal_from_adjacent,
+                                     bool use_dissolve_ortho_edges,
+                                     bool skip_input_flip,
+                                     BMHeader **out_buf, int out_cap);
+
     /* Solidify (offset) a marked face region. `geom` is a type-erased element    */
     /* buffer (%eb) of `geom_len` BMHeader* that may mix vert / edge / face       */
     /* pointers; the operator offsets the marked face region along smoothed       */

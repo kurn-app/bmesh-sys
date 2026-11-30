@@ -566,6 +566,45 @@ unsafe extern "C" {
         out_cap: c_int,
     ) -> c_int;
 
+    /// Runs the `extrude_face_region` operator with every input slot except
+    /// `use_select_history` exposed, and reads back its `geom.out` slot.
+    ///
+    /// `geom` and `edges_exclude` behave as for
+    /// [`bms_extrude_face_region_geom_out`]. `use_keep_orig`,
+    /// `use_normal_flip`, `use_normal_from_adjacent`,
+    /// `use_dissolve_ortho_edges` and `skip_input_flip` are forwarded verbatim
+    /// to the operator slots of the same names. Every face normal in `bm` is
+    /// recomputed before the operator runs, because the dissolve-ortho pass
+    /// reads cached face normals. Nothing is killed or edited after the
+    /// operator returns.
+    ///
+    /// Up to `out_cap` `geom.out` pointers are written into `out_buf`; `out_buf`
+    /// may be null, in which case nothing is written. Returns the total
+    /// `geom.out` element count (which may exceed `out_cap`), or `-1` if the
+    /// operator rejected the input (no output is written in that case).
+    ///
+    /// # Safety
+    ///
+    /// `bm` must be a valid mesh. `geom` must be valid for `geom_len`
+    /// elements and `edges_exclude` valid for `edges_exclude_len` elements
+    /// (or null when the length is zero). All referenced elements must belong
+    /// to `bm`. A non-null `out_buf` must be valid for at least `out_cap`
+    /// `*mut BMHeader` writes.
+    pub fn bms_extrude_face_region_full(
+        bm: *mut BMesh,
+        geom: *mut *mut BMHeader,
+        geom_len: c_int,
+        edges_exclude: *mut *mut BMEdge,
+        edges_exclude_len: c_int,
+        use_keep_orig: bool,
+        use_normal_flip: bool,
+        use_normal_from_adjacent: bool,
+        use_dissolve_ortho_edges: bool,
+        skip_input_flip: bool,
+        out_buf: *mut *mut BMHeader,
+        out_cap: c_int,
+    ) -> c_int;
+
     /// Solidifies (offsets) a marked face region.
     ///
     /// `geom` points to `geom_len` `*mut BMHeader` that may freely mix

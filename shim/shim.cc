@@ -1891,6 +1891,89 @@ extern "C"
         return out_count;
     }
 
+    /*
+     * Runs the `extrude_face_region` operator with every input slot except
+     * `use_select_history` forwarded, and reads back its `geom.out` slot.
+     *
+     * Face normals are refreshed first: the use_dissolve_ortho_edges post-pass
+     * reads cached face normals (f->no). The refresh is per-face, as in
+     * bms_extrude_face_region_dissolve_ortho. `geom` and `edges_exclude` are
+     * handled as in bms_extrude_face_region_geom_out; no element is killed or
+     * edited after the op. `out_buf` may be null, in which case only the count
+     * is returned.
+     *
+     * Returns the total `geom.out` count, or -1 if BMO_op_initf rejected the
+     * input.
+     */
+    int bms_extrude_face_region_full(BMesh *bm,
+                                     BMHeader **geom, int geom_len,
+                                     BMEdge **edges_exclude, int edges_exclude_len,
+                                     bool use_keep_orig,
+                                     bool use_normal_flip,
+                                     bool use_normal_from_adjacent,
+                                     bool use_dissolve_ortho_edges,
+                                     bool skip_input_flip,
+                                     BMHeader **out_buf, int out_cap)
+    {
+        using namespace blender;
+
+        {
+            BMFace *fn;
+            BMIter nit;
+            BM_ITER_MESH(fn, &nit, bm, BM_FACES_OF_MESH)
+            {
+                BM_face_normal_update(fn);
+            }
+        }
+
+        BMOperator op;
+        if (!BMO_op_initf(bm,
+                          &op,
+                          BMO_FLAG_DEFAULTS,
+                          "extrude_face_region geom=%eb use_keep_orig=%b use_normal_flip=%b "
+                          "use_normal_from_adjacent=%b use_dissolve_ortho_edges=%b "
+                          "skip_input_flip=%b",
+                          geom,
+                          geom_len,
+                          use_keep_orig,
+                          use_normal_flip,
+                          use_normal_from_adjacent,
+                          use_dissolve_ortho_edges,
+                          skip_input_flip))
+        {
+            return -1;
+        }
+
+        if (edges_exclude && edges_exclude_len > 0)
+        {
+            BMOpSlot *slot = BMO_slot_get(op.slots_in, "edges_exclude");
+            for (int i = 0; i < edges_exclude_len; i++)
+            {
+                BMO_slot_map_insert(&op, slot, edges_exclude[i], nullptr);
+            }
+        }
+
+        BMO_op_exec(bm, &op);
+
+        int out_count = 0;
+        {
+            BMOIter oiter;
+            BMHeader *ele = static_cast<BMHeader *>(
+                BMO_iter_new(&oiter, op.slots_out, "geom.out", BM_ALL_NOLOOP));
+            for (; ele; ele = static_cast<BMHeader *>(BMO_iter_step(&oiter)))
+            {
+                if (out_buf && out_count < out_cap)
+                {
+                    out_buf[out_count] = ele;
+                }
+                out_count++;
+            }
+        }
+
+        BMO_op_finish(bm, &op);
+        return out_count;
+    }
+
     bool bms_solidify(BMesh *bm, BMHeader **geom, int geom_len, float thickness)
     {
         using namespace blender;
