@@ -4001,6 +4001,19 @@ unsafe extern "C" {
     /// valid, non-null mesh pointer.
     pub fn bms_mesh_vert_normals_update(bm: *mut BMesh);
 
+    /// Refreshes every stored normal in the mesh, writing each face's and
+    /// each vertex's `no` field. Faces are all recomputed first; each vertex
+    /// normal then becomes the normalised sum of its incident face normals,
+    /// weighted by the face's corner angle at that vertex. A vertex with no
+    /// incident face (wire or isolated), or whose weighted sum is zero, gets
+    /// its normalised coordinate rather than zero (a vertex at the origin
+    /// therefore stays zero). Hidden elements are included. Unlike
+    /// [`bms_mesh_normals_update`] (faces only) and
+    /// [`bms_mesh_vert_normals_update`] (leaves wire/isolated vertices at
+    /// zero), this matches BMesh's whole-mesh normal update. `bm` must be a
+    /// valid, non-null mesh pointer.
+    pub fn bms_mesh_normals_update_all(bm: *mut BMesh);
+
     /// Copies each vertex's stored normal (`v->no`) into `out_vert_normals`
     /// as 3 contiguous floats per vert, in the same vertex iteration order
     /// as [`bms_snapshot`]'s position read-back. `out_cap` is the writable

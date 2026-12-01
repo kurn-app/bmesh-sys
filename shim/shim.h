@@ -202,6 +202,14 @@ extern "C"
      * normals were stale on entry. */
     void bms_mesh_vert_normals_update(BMesh *bm);
 
+    /* Refresh every stored normal in the mesh: each face normal (f->no) is
+     * recomputed from its corners, then each vertex normal (v->no) becomes the
+     * normalised corner-angle-weighted sum of its incident face normals. A
+     * vertex with no incident face (wire or isolated), or whose weighted sum
+     * vanishes, takes its normalised position instead of zero. Hidden
+     * elements are included. */
+    void bms_mesh_normals_update_all(BMesh *bm);
+
     /* Copy each vertex's stored normal (v->no) into out_vert_normals as
      * 3 floats per vert, in vertex iteration order (the same order
      * bms_snapshot writes vertex positions). out_cap is the writable float

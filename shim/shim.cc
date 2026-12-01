@@ -983,6 +983,15 @@ extern "C"
         }
     }
 
+    /* Refresh every stored normal in the mesh, faces then vertices, via the
+     * whole-mesh BM_mesh_normals_update defined above. A vertex with no
+     * incident face, or whose angle-weighted face sum vanishes, takes its
+     * normalised position. */
+    void bms_mesh_normals_update_all(BMesh *bm)
+    {
+        BM_mesh_normals_update(bm);
+    }
+
     /* Copy each vertex's stored normal (v->no) into out_vert_normals as 3
      * floats per vert, in BM_VERTS_OF_MESH iteration order (the same order
      * bms_snapshot writes vertex positions). Does not recompute normals;
