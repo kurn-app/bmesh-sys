@@ -47,6 +47,10 @@ extern "C"
     /* Selection + read-only element field accessors. */
     void bms_vert_select_set(BMesh *bm, BMVert *v, bool select);
     void bms_vert_co(const BMVert *v, float out[3]);
+    /* Overwrite a vert's coordinate (`v->co`) in place. Moves only this
+     * vert: no normal is recomputed, so cached vert and face normals of
+     * the surrounding geometry become stale until recalculated. */
+    void bms_vert_co_set(BMVert *v, const float co[3]);
     void bms_vert_no(const BMVert *v, float out[3]);
     /* Read an edge's two endpoint verts (`e->v1` / `e->v2`) into the
      * caller-supplied out-pointers. */

@@ -92,6 +92,11 @@ unsafe extern "C" {
     pub fn bms_vert_select_set(bm: *mut BMesh, v: *mut BMVert, select: bool);
     /// Copy the vertex coordinate into `out` (3 floats).
     pub fn bms_vert_co(v: *const BMVert, out: *mut f32);
+    /// Overwrite the vertex coordinate from `co` (3 floats). `v` must be a
+    /// live vert and `co` must point to 3 readable floats. Only the vert
+    /// moves: no normals are recomputed, so cached vert and face normals
+    /// are stale afterwards until the caller recalculates them.
+    pub fn bms_vert_co_set(v: *mut BMVert, co: *const f32);
     /// Copy the vertex normal into `out` (3 floats).
     pub fn bms_vert_no(v: *const BMVert, out: *mut f32);
     /// Read an edge's two endpoint verts into `out_v1` / `out_v2`. Both

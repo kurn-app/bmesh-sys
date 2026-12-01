@@ -93,6 +93,12 @@ extern "C"
         out[1] = v->co[1];
         out[2] = v->co[2];
     }
+    void bms_vert_co_set(BMVert *v, const float co[3])
+    {
+        v->co[0] = co[0];
+        v->co[1] = co[1];
+        v->co[2] = co[2];
+    }
     void bms_vert_no(const BMVert *v, float out[3])
     {
         out[0] = v->no[0];
