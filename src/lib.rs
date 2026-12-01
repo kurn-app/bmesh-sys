@@ -4179,11 +4179,84 @@ pub enum CdType {
 }
 
 #[repr(i32)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum BmsDomain {
     Vert = 0,
     Edge = 1,
     Loop = 2,
     Face = 3,
+}
+
+impl BmsDomain {
+    /// Every domain, in the order of their `c_int` encoding.
+    pub const ALL: [BmsDomain; 4] = [
+        BmsDomain::Vert,
+        BmsDomain::Edge,
+        BmsDomain::Loop,
+        BmsDomain::Face,
+    ];
+}
+
+/// Capacity of a name buffer that holds any CD layer name, NUL included
+/// (Blender's `MAX_CUSTOMDATA_LAYER_NAME`). Pass a buffer this size to
+/// [`bms_layer_info`] to never truncate.
+pub const BMS_LAYER_NAME_CAP: usize = 68;
+
+/// Classification of the `eCustomDataType` codes reported by
+/// [`bms_layer_info`].
+///
+/// | Variant      | Type code | Per-element value              |
+/// |--------------|-----------|--------------------------------|
+/// | `Float`      | 10 `CD_PROP_FLOAT`      | `f32`            |
+/// | `Int32`      | 11 `CD_PROP_INT32`      | `i32`            |
+/// | `ByteColor`  | 17 `CD_PROP_BYTE_COLOR` | `[u8; 4]` (rgba) |
+/// | `FloatColor` | 47 `CD_PROP_COLOR`      | `[f32; 4]` (rgba)|
+/// | `Float3`     | 48 `CD_PROP_FLOAT3`     | `[f32; 3]`       |
+/// | `Float2`     | 49 `CD_PROP_FLOAT2`     | `[f32; 2]`       |
+/// | `Bool`       | 50 `CD_PROP_BOOL`       | one byte, 0 / 1  |
+/// | `Other(t)`   | any other code `t`      | not interpreted  |
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum LayerKind {
+    Float,
+    Int32,
+    Bool,
+    Float2,
+    Float3,
+    ByteColor,
+    FloatColor,
+    /// Any type code without a variant above (e.g. deform weights,
+    /// `CD_PROP_INT8`, quaternions); carries the raw code.
+    Other(c_int),
+}
+
+impl LayerKind {
+    /// Classify a raw `eCustomDataType` code.
+    pub fn from_cd_type(code: c_int) -> LayerKind {
+        match code {
+            10 => LayerKind::Float,
+            11 => LayerKind::Int32,
+            17 => LayerKind::ByteColor,
+            47 => LayerKind::FloatColor,
+            48 => LayerKind::Float3,
+            49 => LayerKind::Float2,
+            50 => LayerKind::Bool,
+            other => LayerKind::Other(other),
+        }
+    }
+
+    /// The raw `eCustomDataType` code, suitable for [`bms_layer_add_named`].
+    pub fn cd_type(self) -> c_int {
+        match self {
+            LayerKind::Float => 10,
+            LayerKind::Int32 => 11,
+            LayerKind::ByteColor => 17,
+            LayerKind::FloatColor => 47,
+            LayerKind::Float3 => 48,
+            LayerKind::Float2 => 49,
+            LayerKind::Bool => 50,
+            LayerKind::Other(code) => code,
+        }
+    }
 }
 
 unsafe extern "C" {
@@ -4222,6 +4295,32 @@ unsafe extern "C" {
         domain: c_int,
         type_: c_int,
         name: *const std::os::raw::c_char,
+    ) -> c_int;
+
+    /// Number of CD layers on `domain` (a [`BmsDomain`] encoding), of every
+    /// type, named or not. Returns `-1` for an invalid domain. `bm` must be
+    /// a valid, non-null mesh pointer.
+    pub fn bms_layer_count(bm: *mut BMesh, domain: c_int) -> c_int;
+
+    /// Describe the `index`-th CD layer of `domain`, `index` in
+    /// `0..bms_layer_count(bm, domain)`. Writes the raw type code (classify
+    /// it with [`LayerKind::from_cd_type`]) to `*out_type` and the block
+    /// offset (usable with `bms_elem_get_*` / `bms_layer_read_*`) to
+    /// `*out_offset`; either may be null. With `name_cap > 0`, `name_buf`
+    /// must be valid for `name_cap` bytes and receives the name truncated
+    /// to `name_cap - 1` bytes plus a NUL ([`BMS_LAYER_NAME_CAP`] never
+    /// truncates); `name_buf` may be null when `name_cap` is 0. Returns the
+    /// untruncated name length (`0` for an unnamed layer) or `-1` for an
+    /// invalid domain / out-of-range index. Indices are only stable until
+    /// the next layer is added.
+    pub fn bms_layer_info(
+        bm: *mut BMesh,
+        domain: c_int,
+        index: c_int,
+        out_type: *mut c_int,
+        out_offset: *mut c_int,
+        name_buf: *mut std::os::raw::c_char,
+        name_cap: c_int,
     ) -> c_int;
 
     /// Read every element-of-`domain`'s CD value at `offset` into a flat

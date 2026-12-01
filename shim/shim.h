@@ -3052,6 +3052,29 @@ extern "C"
      * register one). Read-only — never mutates the CustomData block. */
     int bms_layer_find_offset_named(BMesh *bm, int domain, int type, const char *name);
 
+    /* Number of CustomData layers on `domain`'s data (0=vert, 1=edge,
+     * 2=loop, 3=face), counting every layer type, named or unnamed.
+     * Returns -1 for an invalid domain. */
+    int bms_layer_count(BMesh *bm, int domain);
+
+    /* Describe the `index`-th CustomData layer of `domain`, with `index` in
+     * 0..bms_layer_count(bm, domain). Layers are listed in the CustomData
+     * layer array's order, which is grouped by type; adding a layer may
+     * shift the index of existing layers, so re-enumerate after any add.
+     * Writes the eCustomDataType code to `*out_type` and the byte offset of
+     * the layer inside an element's CD block to `*out_offset` (either may be
+     * null). When `name_cap > 0`, the name is copied into `name_buf`,
+     * truncated to `name_cap - 1` bytes and NUL-terminated; a 68-byte buffer
+     * holds any layer name. Returns the untruncated name length (0 for an
+     * unnamed layer), or -1 for an invalid domain or out-of-range index. */
+    int bms_layer_info(BMesh *bm,
+                       int domain,
+                       int index,
+                       int *out_type,
+                       int *out_offset,
+                       char *name_buf,
+                       int name_cap);
+
     /* ---- Deform-weight (vertex group) layer, `CD_MDEFORMVERT`. ----
      *
      * Each vertex's value in this layer is a variable-length list of

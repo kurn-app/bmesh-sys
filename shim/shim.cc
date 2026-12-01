@@ -1152,6 +1152,49 @@ extern "C"
             cd, static_cast<blender::eCustomDataType>(type_int), name);
     }
 
+    /* Number of CustomData layers on `domain`'s data, of every type, named
+     * or not. Returns -1 for an invalid domain. */
+    int bms_layer_count(BMesh *bm, int domain)
+    {
+        const blender::CustomData *cd = bms_cd_for_domain(bm, domain);
+        if (!cd)
+            return -1;
+        return cd->totlayer;
+    }
+
+    /* Describe the `index`-th CustomData layer of `domain` (indices run
+     * 0..bms_layer_count, in the CustomData layer array's order). Writes the
+     * layer's eCustomDataType code to `*out_type` and its block offset to
+     * `*out_offset` (either pointer may be null). When `name_cap > 0` the
+     * name is copied into `name_buf`, truncated to `name_cap - 1` bytes and
+     * always NUL-terminated. Returns the untruncated name length (0 for an
+     * unnamed layer), or -1 for an invalid domain or out-of-range index. */
+    int bms_layer_info(BMesh *bm,
+                       int domain,
+                       int index,
+                       int *out_type,
+                       int *out_offset,
+                       char *name_buf,
+                       int name_cap)
+    {
+        const blender::CustomData *cd = bms_cd_for_domain(bm, domain);
+        if (!cd || index < 0 || index >= cd->totlayer)
+            return -1;
+        const blender::CustomDataLayer &layer = cd->layers[index];
+        if (out_type)
+            *out_type = layer.type;
+        if (out_offset)
+            *out_offset = layer.offset;
+        const int len = int(strnlen(layer.name, sizeof(layer.name)));
+        if (name_buf && name_cap > 0)
+        {
+            const int n = len < name_cap - 1 ? len : name_cap - 1;
+            memcpy(name_buf, layer.name, size_t(n));
+            name_buf[n] = '\0';
+        }
+        return len;
+    }
+
     /* Element pointer is type-erased. BMHeader is the first field of every
      * BM element type; we only access head.data. */
     static inline void *bms_elem_cd_ptr(void *elem, int offset)
