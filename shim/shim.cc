@@ -52,6 +52,47 @@ using namespace blender; // NOLINT(google-build-using-namespace)
  * bmesh/tools/bmesh_beautify.cc. bpy_bm_generic_invalidate is provided
  * by the real customdata.cc. No stubs needed here. */
 
+namespace blender
+{
+    /* Whole-mesh normal refresh (declared in intern/bmesh_mesh_normals.hh).
+     *
+     * The operator executor calls this from bmesh_edit_end at the end of every
+     * outermost operator whose definition carries BMO_OPTYPE_FLAG_NORMALS_CALC,
+     * and bevel calls it on its harden-normals path. The translation unit that
+     * holds BMesh's own definition is not vendored (its driver dispatches over
+     * the threaded task scheduler), so this is a serial definition of the same
+     * result:
+     *
+     *   1. every face's stored normal is recomputed from its corners;
+     *   2. every vertex's stored normal becomes the normalised sum of its
+     *      incident face normals, each weighted by the face's corner angle at
+     *      that vertex;
+     *   3. a vertex with no incident face, or whose weighted sum vanishes,
+     *      takes its normalised position as a fallback normal.
+     *
+     * Hidden elements are not skipped. Faces are all refreshed before any
+     * vertex reads them. */
+    void BM_mesh_normals_update(BMesh *bm)
+    {
+        BMIter iter;
+
+        BMFace *f;
+        BM_ITER_MESH(f, &iter, bm, BM_FACES_OF_MESH)
+        {
+            BM_face_calc_normal(f, f->no);
+        }
+
+        BMVert *v;
+        BM_ITER_MESH(v, &iter, bm, BM_VERTS_OF_MESH)
+        {
+            if (!BM_vert_calc_normal(v, v->no) || is_zero_v3(v->no))
+            {
+                normalize_v3_v3(v->no, v->co);
+            }
+        }
+    }
+} // namespace blender
+
 extern "C"
 {
 
@@ -912,9 +953,10 @@ extern "C"
         return true;
     }
 
-    /* Update every face's stored normal (f->no) using bmesh's own recompute.
-     * We avoid BM_mesh_normals_update because it pulls in TBB / loop-normal
-     * machinery; instead walk faces and call BM_face_normal_update. */
+    /* Update every face's stored normal (f->no) using bmesh's own recompute:
+     * walk faces and call BM_face_normal_update. Face normals only; the
+     * whole-mesh BM_mesh_normals_update (defined above) also refreshes
+     * vertex normals. */
     void bms_mesh_normals_update(BMesh *bm)
     {
         BMFace *f;
@@ -924,8 +966,7 @@ extern "C"
             BM_face_normal_update(f);
         }
         /* Vertex normals are computed separately via
-         * bms_mesh_vert_normals_update; the whole-mesh BM_mesh_normals_update
-         * is avoided because its parallel driver pulls in BLI_task_* symbols. */
+         * bms_mesh_vert_normals_update. */
     }
 
     /* Recompute and store every vertex normal (v->no) for the whole mesh.
@@ -2205,8 +2246,7 @@ extern "C"
         /* The use_dissolve_ortho_edges post-pass reads cached face normals
          * (f->no) to decide which boundary walls lie in the cap plane, so
          * those normals must be current before the operator runs. Refresh
-         * per-face (mirrors bms_mesh_normals_update; avoids the TBB /
-         * loop-normal machinery BM_mesh_normals_update would pull in). */
+         * per-face (mirrors bms_mesh_normals_update). */
         {
             BMFace *fn;
             BMIter nit;
@@ -5490,9 +5530,7 @@ extern "C"
          * stored normal (f->no). That cached normal is only refreshed inside
          * the operator's post-exec normals pass, so a freshly-built face whose
          * normal was never computed would lift along a zero vector. Refresh the
-         * input faces' normals up front so a non-zero offset takes effect. We
-         * use per-face updates to avoid the loop-normal machinery that
-         * BM_mesh_normals_update would pull in. */
+         * input faces' normals up front so a non-zero offset takes effect. */
         for (int i = 0; i < faces_len; ++i)
         {
             BM_face_normal_update(faces[i]);

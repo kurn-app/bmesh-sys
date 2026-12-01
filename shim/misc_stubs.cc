@@ -181,12 +181,10 @@ namespace blender
                                                      const TaskParallelTLS *),
                                    const TaskParallelSettings * /*settings*/) {}
 
-    /* BM_mesh_normals_update is provided by our own bms_mesh_normals_update
-     * helper (see shim.cc); the vendored bmesh subsystem doesn't include the
-     * intern/bmesh_mesh_normals.cc that contains the real implementation, and
-     * neither the extrude operator nor our test path calls it. Stub. */
+    /* BM_mesh_normals_update is not stubbed: shim.cc defines it (serially),
+     * because the operator executor calls it after every outermost operator
+     * flagged BMO_OPTYPE_FLAG_NORMALS_CALC. */
     struct BMesh;
-    void BM_mesh_normals_update(BMesh * /*bm*/) {}
 
     /* BM_lnorspace_update / BKE_lnor_space_custom_normal_to_data — loop-normal
      * "space" (mlnors) helpers used by bevel's `harden_normals` path. The shim

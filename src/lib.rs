@@ -3989,9 +3989,8 @@ unsafe extern "C" {
     ) -> bool;
 
     /// Walks all faces and calls `BM_face_normal_update` on each. Does NOT
-    /// recompute vertex normals (BMesh's full mesh-normals-update pulls in
-    /// task-parallel machinery that is not linked here); use
-    /// [`bms_mesh_vert_normals_update`] when vertex normals are needed.
+    /// recompute vertex normals; use [`bms_mesh_vert_normals_update`] when
+    /// vertex normals are needed.
     pub fn bms_mesh_normals_update(bm: *mut BMesh);
 
     /// Recomputes every vertex's stored normal across the whole mesh, writing
