@@ -540,6 +540,45 @@ extern "C"
     /* call. Returns true on success, false if the operator rejected the input.   */
     bool bms_extrude_vert_indiv(BMesh *bm, BMVert **verts, int verts_len);
 
+    /* Explicit-list variants of the three extrude operators above. Each fills   */
+    /* the operator's input slot directly from the caller's pointer array, in     */
+    /* array order, instead of from a header-flag selection. Header-flag          */
+    /* selection skips hidden elements; these do not, so hidden elements in the   */
+    /* array are extruded like any other. No element is tagged, killed or edited  */
+    /* around the op. `use_select_history` is left false. Output pointers are     */
+    /* copied up to the given capacity; an output buffer may be null (nothing is  */
+    /* written then). Each returns the total output count (which may exceed the  */
+    /* capacity), or -1 if the operator rejected the input.                       */
+
+    /* Runs BMesh's `extrude_edge_only` operator on `edges[0..edges_len]`, with   */
+    /* `use_normal_flip` forwarded verbatim. Copies the operator's `geom.out`     */
+    /* slot (the duplicated edges and verts plus the wall quads, mixed, each      */
+    /* type-erased as a BMHeader*) into `out_buf`. Returns the `geom.out` count.  */
+    int bms_extrude_edge_only_list(BMesh *bm,
+                                   BMEdge **edges, int edges_len,
+                                   bool use_normal_flip,
+                                   BMHeader **out_buf, int out_cap);
+
+    /* Runs BMesh's `extrude_discrete_faces` operator on `faces[0..faces_len]`,   */
+    /* with `use_normal_flip` forwarded verbatim. The operator deletes each input */
+    /* face, so the input face pointers are dangling after the call. Copies the  */
+    /* operator's `faces.out` slot (the lifted duplicate of each input face)      */
+    /* into `out_buf`. Returns the `faces.out` count.                             */
+    int bms_extrude_discrete_faces_list(BMesh *bm,
+                                        BMFace **faces, int faces_len,
+                                        bool use_normal_flip,
+                                        BMFace **out_buf, int out_cap);
+
+    /* Runs BMesh's `extrude_vert_indiv` operator on `verts[0..verts_len]`.      */
+    /* Copies the operator's `verts.out` slot (the new verts) into `out_verts`    */
+    /* and its `edges.out` slot (the new wire edges) into `out_edges`. The        */
+    /* operator makes exactly one vert and one edge per input entry, so both      */
+    /* slots hold the same count. Returns the `verts.out` count.                  */
+    int bms_extrude_vert_indiv_list(BMesh *bm,
+                                    BMVert **verts, int verts_len,
+                                    BMVert **out_verts, int out_verts_cap,
+                                    BMEdge **out_edges, int out_edges_cap);
+
     /* Spin (rotate-extrude / lathe) a geometry selection around an axis.        */
     /* Invokes BMesh's `spin` operator, sweeping `geom` through `angle` radians   */
     /* in `steps` slices about `axis` passing through `cent`. Each step emits a   */

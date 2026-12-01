@@ -901,6 +901,89 @@ unsafe extern "C" {
         verts_len: c_int,
     ) -> bool;
 
+    /// Runs BMesh's `extrude_edge_only` operator on exactly the edges in
+    /// `edges`, and reads back its `geom.out` slot.
+    ///
+    /// Unlike [`bms_extrude_edge_only_ex`], the input slot is filled straight
+    /// from the array (in array order) rather than from a tag selection, so
+    /// hidden edges are extruded too. No element is tagged, killed or edited
+    /// around the operator. `use_normal_flip` is forwarded verbatim.
+    ///
+    /// Up to `out_cap` `geom.out` pointers (the duplicated edges and verts
+    /// plus the wall quads, mixed) are written into `out_buf`, which may be
+    /// null. Returns the total `geom.out` count (which may exceed `out_cap`),
+    /// or `-1` if the operator rejected the input.
+    ///
+    /// # Safety
+    ///
+    /// `bm` must be a valid mesh and `edges` valid for `edges_len` elements
+    /// belonging to `bm`. A non-null `out_buf` must be valid for at least
+    /// `out_cap` `*mut BMHeader` writes.
+    pub fn bms_extrude_edge_only_list(
+        bm: *mut BMesh,
+        edges: *mut *mut BMEdge,
+        edges_len: c_int,
+        use_normal_flip: bool,
+        out_buf: *mut *mut BMHeader,
+        out_cap: c_int,
+    ) -> c_int;
+
+    /// Runs BMesh's `extrude_discrete_faces` operator on exactly the faces in
+    /// `faces`, and reads back its `faces.out` slot.
+    ///
+    /// Unlike [`bms_extrude_discrete_faces_ex`], the input slot is filled
+    /// straight from the array (in array order) rather than from a tag
+    /// selection, so hidden faces are extruded too. `use_normal_flip` is
+    /// forwarded verbatim. The operator deletes every input face, so the
+    /// pointers in `faces` dangle after the call.
+    ///
+    /// Up to `out_cap` `faces.out` pointers (one lifted duplicate per input
+    /// face) are written into `out_buf`, which may be null. Returns the total
+    /// `faces.out` count (which may exceed `out_cap`), or `-1` if the operator
+    /// rejected the input.
+    ///
+    /// # Safety
+    ///
+    /// `bm` must be a valid mesh and `faces` valid for `faces_len` elements
+    /// belonging to `bm`. A non-null `out_buf` must be valid for at least
+    /// `out_cap` `*mut BMFace` writes.
+    pub fn bms_extrude_discrete_faces_list(
+        bm: *mut BMesh,
+        faces: *mut *mut BMFace,
+        faces_len: c_int,
+        use_normal_flip: bool,
+        out_buf: *mut *mut BMFace,
+        out_cap: c_int,
+    ) -> c_int;
+
+    /// Runs BMesh's `extrude_vert_indiv` operator on exactly the verts in
+    /// `verts`, and reads back its `verts.out` and `edges.out` slots.
+    ///
+    /// Unlike [`bms_extrude_vert_indiv`], the input slot is filled straight
+    /// from the array (in array order) rather than from a tag selection, so
+    /// hidden verts are extruded too. The operator makes one vert and one wire
+    /// edge per input entry, so both slots hold the same count.
+    ///
+    /// Up to `out_verts_cap` new verts are written into `out_verts` and up to
+    /// `out_edges_cap` new edges into `out_edges`; either buffer may be null.
+    /// Returns the total `verts.out` count (which may exceed the capacities),
+    /// or `-1` if the operator rejected the input.
+    ///
+    /// # Safety
+    ///
+    /// `bm` must be a valid mesh and `verts` valid for `verts_len` elements
+    /// belonging to `bm`. Non-null output buffers must be valid for their
+    /// stated capacities.
+    pub fn bms_extrude_vert_indiv_list(
+        bm: *mut BMesh,
+        verts: *mut *mut BMVert,
+        verts_len: c_int,
+        out_verts: *mut *mut BMVert,
+        out_verts_cap: c_int,
+        out_edges: *mut *mut BMEdge,
+        out_edges_cap: c_int,
+    ) -> c_int;
+
     /// Drives BMesh's `spin` operator (rotate-extrude / lathe), sweeping the
     /// mixed-element `geom` buffer through `angle` radians in `steps` slices
     /// about `axis` passing through `cent`. `dvec` adds a per-step screw

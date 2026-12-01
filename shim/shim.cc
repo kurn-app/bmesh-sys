@@ -2487,6 +2487,112 @@ extern "C"
         return true;
     }
 
+    /* ---- Extrude, explicit input lists ---- */
+    /*
+     * The tag-based extrude shims above fill the input slot with %h, which
+     * builds the buffer from a header-flag selection and so drops hidden
+     * elements. These variants pass the caller's array through %eb instead,
+     * which copies it into the slot verbatim (order and hidden state kept).
+     * The operators themselves select their working sets with operator flags,
+     * which do not consult hidden state.
+     */
+
+    /* Copies an operator output slot into a caller buffer of `out_cap` entries
+     * (null allowed) and returns the slot's total element count. */
+    static int bms_copy_slot_out(BMOperator *op, const char *slot_name, char htype,
+                                 void **out_buf, int out_cap)
+    {
+        int out_count = 0;
+        BMOIter oiter;
+        for (void *ele = BMO_iter_new(&oiter, op->slots_out, slot_name, htype); ele;
+             ele = BMO_iter_step(&oiter))
+        {
+            if (out_buf && out_count < out_cap)
+            {
+                out_buf[out_count] = ele;
+            }
+            out_count++;
+        }
+        return out_count;
+    }
+
+    int bms_extrude_edge_only_list(BMesh *bm,
+                                   BMEdge **edges, int edges_len,
+                                   bool use_normal_flip,
+                                   BMHeader **out_buf, int out_cap)
+    {
+        using namespace blender;
+        BMOperator op;
+        if (!BMO_op_initf(bm,
+                          &op,
+                          BMO_FLAG_DEFAULTS,
+                          "extrude_edge_only edges=%eb use_normal_flip=%b use_select_history=%b",
+                          reinterpret_cast<BMHeader **>(edges),
+                          edges_len,
+                          use_normal_flip,
+                          false))
+        {
+            return -1;
+        }
+        BMO_op_exec(bm, &op);
+        const int out_count = bms_copy_slot_out(
+            &op, "geom.out", BM_ALL_NOLOOP, reinterpret_cast<void **>(out_buf), out_cap);
+        BMO_op_finish(bm, &op);
+        return out_count;
+    }
+
+    int bms_extrude_discrete_faces_list(BMesh *bm,
+                                        BMFace **faces, int faces_len,
+                                        bool use_normal_flip,
+                                        BMFace **out_buf, int out_cap)
+    {
+        using namespace blender;
+        BMOperator op;
+        if (!BMO_op_initf(bm,
+                          &op,
+                          BMO_FLAG_DEFAULTS,
+                          "extrude_discrete_faces faces=%eb use_normal_flip=%b "
+                          "use_select_history=%b",
+                          reinterpret_cast<BMHeader **>(faces),
+                          faces_len,
+                          use_normal_flip,
+                          false))
+        {
+            return -1;
+        }
+        BMO_op_exec(bm, &op);
+        const int out_count = bms_copy_slot_out(
+            &op, "faces.out", BM_FACE, reinterpret_cast<void **>(out_buf), out_cap);
+        BMO_op_finish(bm, &op);
+        return out_count;
+    }
+
+    int bms_extrude_vert_indiv_list(BMesh *bm,
+                                    BMVert **verts, int verts_len,
+                                    BMVert **out_verts, int out_verts_cap,
+                                    BMEdge **out_edges, int out_edges_cap)
+    {
+        using namespace blender;
+        BMOperator op;
+        if (!BMO_op_initf(bm,
+                          &op,
+                          BMO_FLAG_DEFAULTS,
+                          "extrude_vert_indiv verts=%eb use_select_history=%b",
+                          reinterpret_cast<BMHeader **>(verts),
+                          verts_len,
+                          false))
+        {
+            return -1;
+        }
+        BMO_op_exec(bm, &op);
+        const int out_count = bms_copy_slot_out(
+            &op, "verts.out", BM_VERT, reinterpret_cast<void **>(out_verts), out_verts_cap);
+        bms_copy_slot_out(
+            &op, "edges.out", BM_EDGE, reinterpret_cast<void **>(out_edges), out_edges_cap);
+        BMO_op_finish(bm, &op);
+        return out_count;
+    }
+
     /* ---- Spin (BMesh operator: spin) ---- */
     /*
      * Drives BMesh's `spin` operator end-to-end. The input geometry is passed
