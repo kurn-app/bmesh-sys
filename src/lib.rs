@@ -1083,6 +1083,35 @@ unsafe extern "C" {
         out_cap: c_int,
     ) -> c_int;
 
+    /// As [`bms_inset_region_out`], with identical parameters, outputs and
+    /// return value, except that no normal update precedes the operator:
+    /// [`bms_inset_region_out`] recomputes every face normal first, whereas
+    /// this entry runs the operator on the face and vertex normals exactly as
+    /// stored on `bm`. Whatever the operator itself does to normals is
+    /// unchanged. Callers wanting meaningful offsets must ensure the stored
+    /// normals are up to date.
+    ///
+    /// # Safety
+    ///
+    /// Same requirements as [`bms_inset_region_out`].
+    pub fn bms_inset_region_out_stored_normals(
+        bm: *mut BMesh,
+        faces: *mut *mut BMFace,
+        faces_len: c_int,
+        faces_exclude: *mut *mut BMFace,
+        faces_exclude_len: c_int,
+        use_boundary: bool,
+        use_even_offset: bool,
+        use_interpolate: bool,
+        use_relative_offset: bool,
+        use_edge_rail: bool,
+        use_outset: bool,
+        thickness: f32,
+        depth: f32,
+        out_buf: *mut *mut BMFace,
+        out_cap: c_int,
+    ) -> c_int;
+
     /// Marks each input face with `BM_ELEM_TAG`, then invokes BMesh's
     /// `inset_individual` operator. Each face is inset in its own plane,
     /// independently of its neighbours.
@@ -1113,6 +1142,30 @@ unsafe extern "C" {
     /// elements, all belonging to `bm`. `out_buf` must be valid for `out_cap`
     /// writes (or null when `out_cap == 0`).
     pub fn bms_inset_individual_out(
+        bm: *mut BMesh,
+        faces: *mut *mut BMFace,
+        faces_len: c_int,
+        use_even_offset: bool,
+        use_interpolate: bool,
+        use_relative_offset: bool,
+        thickness: f32,
+        depth: f32,
+        out_buf: *mut *mut BMFace,
+        out_cap: c_int,
+    ) -> c_int;
+
+    /// As [`bms_inset_individual_out`], with identical parameters, outputs
+    /// and return value, except that no normal update precedes the operator:
+    /// [`bms_inset_individual_out`] recomputes every face normal first,
+    /// whereas this entry runs the operator on the face and vertex normals
+    /// exactly as stored on `bm`. Whatever the operator itself does to
+    /// normals is unchanged. Callers wanting meaningful offsets must ensure
+    /// the stored normals are up to date.
+    ///
+    /// # Safety
+    ///
+    /// Same requirements as [`bms_inset_individual_out`].
+    pub fn bms_inset_individual_out_stored_normals(
         bm: *mut BMesh,
         faces: *mut *mut BMFace,
         faces_len: c_int,

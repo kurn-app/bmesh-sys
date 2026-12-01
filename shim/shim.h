@@ -667,6 +667,23 @@ extern "C"
                              float depth,
                              BMFace **out_buf, int out_cap);
 
+    /* As `bms_inset_region_out`, with identical parameters and return value,
+     * but the operator runs on the mesh's face and vertex normals exactly as
+     * stored: no normal update precedes it. Anything the operator itself does
+     * to normals is unchanged. */
+    int bms_inset_region_out_stored_normals(BMesh *bm,
+                                            BMFace **faces, int faces_len,
+                                            BMFace **faces_exclude, int faces_exclude_len,
+                                            bool use_boundary,
+                                            bool use_even_offset,
+                                            bool use_interpolate,
+                                            bool use_relative_offset,
+                                            bool use_edge_rail,
+                                            bool use_outset,
+                                            float thickness,
+                                            float depth,
+                                            BMFace **out_buf, int out_cap);
+
     /* Inset each input face individually (no shared boundary handling). Marks
      * each input face with BM_ELEM_TAG, then invokes BMesh's `inset_individual`
      * operator.
@@ -704,6 +721,19 @@ extern "C"
                                  float thickness,
                                  float depth,
                                  BMFace **out_buf, int out_cap);
+
+    /* As `bms_inset_individual_out`, with identical parameters and return
+     * value, but the operator runs on the mesh's face and vertex normals
+     * exactly as stored: no normal update precedes it. Anything the operator
+     * itself does to normals is unchanged. */
+    int bms_inset_individual_out_stored_normals(BMesh *bm,
+                                                BMFace **faces, int faces_len,
+                                                bool use_even_offset,
+                                                bool use_interpolate,
+                                                bool use_relative_offset,
+                                                float thickness,
+                                                float depth,
+                                                BMFace **out_buf, int out_cap);
 
     /* Bevel the supplied vertices / edges / faces via BMesh's `bevel`
      * operator. `geom` is a mixed element buffer of BMVert* / BMEdge* /

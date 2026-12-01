@@ -2796,31 +2796,38 @@ extern "C"
     }
 
     /*
-     * Capturing variant of bms_inset_region: runs the same operator with the
-     * same parameter handling, then copies the `faces.out` slot (the ring of
-     * wall faces the inset creates around the region) into the caller-supplied
-     * `out_buf` of `out_cap` face slots. Returns the total slot count (which
-     * may exceed `out_cap`), or -1 on operator init failure.
+     * Shared body of the capturing region-inset entries. When
+     * `refresh_normals` is true every face normal is recomputed before the
+     * operator runs; when false the operator reads the face and vertex
+     * normals exactly as stored on the mesh. Copies the `faces.out` slot (the
+     * ring of wall faces the inset creates around the region) into the
+     * caller-supplied `out_buf` of `out_cap` face slots. Returns the total
+     * slot count (which may exceed `out_cap`), or -1 on operator init
+     * failure.
      */
-    int bms_inset_region_out(BMesh *bm,
-                             BMFace **faces, int faces_len,
-                             BMFace **faces_exclude, int faces_exclude_len,
-                             bool use_boundary,
-                             bool use_even_offset,
-                             bool use_interpolate,
-                             bool use_relative_offset,
-                             bool use_edge_rail,
-                             bool use_outset,
-                             float thickness,
-                             float depth,
-                             BMFace **out_buf, int out_cap)
+    static int bms_inset_region_capture(BMesh *bm,
+                                        BMFace **faces, int faces_len,
+                                        BMFace **faces_exclude, int faces_exclude_len,
+                                        bool use_boundary,
+                                        bool use_even_offset,
+                                        bool use_interpolate,
+                                        bool use_relative_offset,
+                                        bool use_edge_rail,
+                                        bool use_outset,
+                                        float thickness,
+                                        float depth,
+                                        bool refresh_normals,
+                                        BMFace **out_buf, int out_cap)
     {
         BMIter it;
         BMFace *f;
         BM_ITER_MESH(f, &it, bm, BM_FACES_OF_MESH)
         {
             BM_elem_flag_disable(f, BM_ELEM_TAG);
-            BM_face_normal_update(f);
+            if (refresh_normals)
+            {
+                BM_face_normal_update(f);
+            }
         }
         for (int i = 0; i < faces_len; i++)
         {
@@ -2870,6 +2877,57 @@ extern "C"
         return n;
     }
 
+    /*
+     * Capturing variant of bms_inset_region: runs the same operator with the
+     * same parameter handling (face normals recomputed first), then copies the
+     * `faces.out` slot into `out_buf`.
+     */
+    int bms_inset_region_out(BMesh *bm,
+                             BMFace **faces, int faces_len,
+                             BMFace **faces_exclude, int faces_exclude_len,
+                             bool use_boundary,
+                             bool use_even_offset,
+                             bool use_interpolate,
+                             bool use_relative_offset,
+                             bool use_edge_rail,
+                             bool use_outset,
+                             float thickness,
+                             float depth,
+                             BMFace **out_buf, int out_cap)
+    {
+        return bms_inset_region_capture(bm, faces, faces_len,
+                                        faces_exclude, faces_exclude_len,
+                                        use_boundary, use_even_offset, use_interpolate,
+                                        use_relative_offset, use_edge_rail, use_outset,
+                                        thickness, depth,
+                                        true, out_buf, out_cap);
+    }
+
+    /*
+     * As bms_inset_region_out, but the operator runs on the mesh's face and
+     * vertex normals exactly as stored: no normal update precedes it.
+     */
+    int bms_inset_region_out_stored_normals(BMesh *bm,
+                                            BMFace **faces, int faces_len,
+                                            BMFace **faces_exclude, int faces_exclude_len,
+                                            bool use_boundary,
+                                            bool use_even_offset,
+                                            bool use_interpolate,
+                                            bool use_relative_offset,
+                                            bool use_edge_rail,
+                                            bool use_outset,
+                                            float thickness,
+                                            float depth,
+                                            BMFace **out_buf, int out_cap)
+    {
+        return bms_inset_region_capture(bm, faces, faces_len,
+                                        faces_exclude, faces_exclude_len,
+                                        use_boundary, use_even_offset, use_interpolate,
+                                        use_relative_offset, use_edge_rail, use_outset,
+                                        thickness, depth,
+                                        false, out_buf, out_cap);
+    }
+
     bool bms_inset_individual(BMesh *bm,
                               BMFace **faces, int faces_len,
                               bool use_even_offset,
@@ -2911,21 +2969,32 @@ extern "C"
         return true;
     }
 
-    int bms_inset_individual_out(BMesh *bm,
-                                 BMFace **faces, int faces_len,
-                                 bool use_even_offset,
-                                 bool use_interpolate,
-                                 bool use_relative_offset,
-                                 float thickness,
-                                 float depth,
-                                 BMFace **out_buf, int out_cap)
+    /*
+     * Shared body of the capturing individual-inset entries. When
+     * `refresh_normals` is true every face normal is recomputed before the
+     * operator runs; when false the operator reads the face and vertex
+     * normals exactly as stored on the mesh. Copies the `faces.out` slot into
+     * `out_buf`; returns the total slot count, or -1 on init failure.
+     */
+    static int bms_inset_individual_capture(BMesh *bm,
+                                            BMFace **faces, int faces_len,
+                                            bool use_even_offset,
+                                            bool use_interpolate,
+                                            bool use_relative_offset,
+                                            float thickness,
+                                            float depth,
+                                            bool refresh_normals,
+                                            BMFace **out_buf, int out_cap)
     {
         BMIter it;
         BMFace *f;
         BM_ITER_MESH(f, &it, bm, BM_FACES_OF_MESH)
         {
             BM_elem_flag_disable(f, BM_ELEM_TAG);
-            BM_face_normal_update(f);
+            if (refresh_normals)
+            {
+                BM_face_normal_update(f);
+            }
         }
         for (int i = 0; i < faces_len; i++)
         {
@@ -2961,6 +3030,40 @@ extern "C"
 
         BMO_op_finish(bm, &op);
         return n;
+    }
+
+    int bms_inset_individual_out(BMesh *bm,
+                                 BMFace **faces, int faces_len,
+                                 bool use_even_offset,
+                                 bool use_interpolate,
+                                 bool use_relative_offset,
+                                 float thickness,
+                                 float depth,
+                                 BMFace **out_buf, int out_cap)
+    {
+        return bms_inset_individual_capture(bm, faces, faces_len,
+                                            use_even_offset, use_interpolate,
+                                            use_relative_offset, thickness, depth,
+                                            true, out_buf, out_cap);
+    }
+
+    /*
+     * As bms_inset_individual_out, but the operator runs on the mesh's face
+     * and vertex normals exactly as stored: no normal update precedes it.
+     */
+    int bms_inset_individual_out_stored_normals(BMesh *bm,
+                                                BMFace **faces, int faces_len,
+                                                bool use_even_offset,
+                                                bool use_interpolate,
+                                                bool use_relative_offset,
+                                                float thickness,
+                                                float depth,
+                                                BMFace **out_buf, int out_cap)
+    {
+        return bms_inset_individual_capture(bm, faces, faces_len,
+                                            use_even_offset, use_interpolate,
+                                            use_relative_offset, thickness, depth,
+                                            false, out_buf, out_cap);
     }
 
     /* ---- Bevel (BMesh operator: bevel) ---- */
