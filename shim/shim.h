@@ -2949,6 +2949,17 @@ extern "C"
                      BMVert **out_verts, int out_verts_cap, int *r_verts_len,
                      BMFace **out_faces, int out_faces_cap, int *r_faces_len);
 
+    /* As `bms_poke_out`, with identical parameters, outputs and return value,
+     * except that no normal update precedes the operator: `bms_poke_out`
+     * recomputes the input faces' normals first, whereas this entry runs the
+     * operator on the face normals exactly as stored on `bm`. Whatever the
+     * operator itself does to normals is unchanged. */
+    int bms_poke_out_stored_normals(BMesh *bm,
+                                    BMFace **faces, int faces_len,
+                                    int center_mode, float offset, bool use_relative_offset,
+                                    BMVert **out_verts, int out_verts_cap, int *r_verts_len,
+                                    BMFace **out_faces, int out_faces_cap, int *r_faces_len);
+
     /* Read / write typed values at a layer offset on any BM element. */
     void bms_elem_get_float(void *elem, int offset, float *out);
     void bms_elem_set_float(void *elem, int offset, float value);

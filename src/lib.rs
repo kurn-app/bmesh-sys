@@ -435,6 +435,19 @@ unsafe extern "C" {
         use_relative_offset: bool,
     ) -> *mut BMVert;
 
+    /// As [`bms_face_poke_offset`], with identical parameters and return
+    /// value, except that the source face's normal is not recomputed before
+    /// the lift reads it: [`bms_face_poke_offset`] refreshes it first, whereas
+    /// this entry lifts along the normal exactly as stored on `face`. Callers
+    /// wanting a meaningful lift must ensure that stored normal is up to date.
+    pub fn bms_face_poke_offset_stored_normals(
+        bm: *mut BMesh,
+        face: *mut BMFace,
+        center_mode: c_int,
+        offset: f32,
+        use_relative_offset: bool,
+    ) -> *mut BMVert;
+
     /// bmesh: `BM_vert_dissolve`. Returns true on success, false if the
     /// vertex's topology is unsupported (and the mesh is left unchanged).
     pub fn bms_vert_dissolve(bm: *mut BMesh, v: *mut BMVert) -> bool;
@@ -3100,6 +3113,32 @@ unsafe extern "C" {
     ///
     /// Returns `0` on success, or `-1` if the operator rejected the input.
     pub fn bms_poke_out(
+        bm: *mut BMesh,
+        faces: *mut *mut BMFace,
+        faces_len: c_int,
+        center_mode: c_int,
+        offset: f32,
+        use_relative_offset: bool,
+        out_verts: *mut *mut BMVert,
+        out_verts_cap: c_int,
+        r_verts_len: *mut c_int,
+        out_faces: *mut *mut BMFace,
+        out_faces_cap: c_int,
+        r_faces_len: *mut c_int,
+    ) -> c_int;
+
+    /// As [`bms_poke_out`], with identical parameters, outputs and return
+    /// value, except that no normal update precedes the operator:
+    /// [`bms_poke_out`] recomputes the input faces' normals first, whereas
+    /// this entry runs the operator on the face normals exactly as stored on
+    /// `bm`. Whatever the operator itself does to normals is unchanged.
+    /// Callers wanting a meaningful `offset` must ensure the stored normals
+    /// are up to date.
+    ///
+    /// # Safety
+    ///
+    /// Same requirements as [`bms_poke_out`].
+    pub fn bms_poke_out_stored_normals(
         bm: *mut BMesh,
         faces: *mut *mut BMFace,
         faces_len: c_int,

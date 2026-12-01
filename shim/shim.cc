@@ -657,8 +657,9 @@ extern "C"
     /* Face poke (see bms_face_poke_mode), but additionally lifts the new
      * centre vertex along the source face's normal.
      *   - center_mode selects the centre formula as in bms_face_poke_mode.
-     *   - The source face's normal is recomputed and captured before the
-     *     face is killed, then read into a local.
+     *   - The source face's normal is recomputed (when `refresh_normal` is
+     *     true; otherwise the stored normal is used as-is) and captured
+     *     before the face is killed, then read into a local.
      *   - base_center (the un-lifted centre) is stashed before lifting so the
      *     relative scale uses corner-to-base-centre distances.
      *   - scale = use_relative_offset
@@ -668,8 +669,9 @@ extern "C"
      *     (so interpolation sees the un-lifted position):
      *       v_center->co += face_normal * offset * scale
      * Returns the new centre vertex, or null on failure. */
-    BMVert *bms_face_poke_offset(BMesh *bm, BMFace *face, int center_mode,
-                                 float offset, bool use_relative_offset)
+    static BMVert *bms_face_poke_offset_impl(BMesh *bm, BMFace *face, int center_mode,
+                                             float offset, bool use_relative_offset,
+                                             bool refresh_normal)
     {
         int n = face->len;
         if (n < 3)
@@ -703,7 +705,10 @@ extern "C"
         float base_center[3] = {center[0], center[1], center[2]};
 
         /* Capture the source face's normal before the face is killed. */
-        BM_face_normal_update(face);
+        if (refresh_normal)
+        {
+            BM_face_normal_update(face);
+        }
         float face_normal[3] = {face->no[0], face->no[1], face->no[2]};
 
         /* Relative scale: arithmetic mean of corner-to-base-centre distances. */
@@ -765,6 +770,24 @@ extern "C"
         CustomData_bmesh_free_block(&bm->pdata, &face_cd);
 
         return v_center;
+    }
+
+    /* Face poke with a normal-direction lift; the source face's normal is
+     * recomputed before it is read. See bms_face_poke_offset_impl. */
+    BMVert *bms_face_poke_offset(BMesh *bm, BMFace *face, int center_mode,
+                                 float offset, bool use_relative_offset)
+    {
+        return bms_face_poke_offset_impl(bm, face, center_mode, offset,
+                                         use_relative_offset, true);
+    }
+
+    /* As bms_face_poke_offset, but the lift reads the source face's normal
+     * exactly as stored: no normal update precedes it. */
+    BMVert *bms_face_poke_offset_stored_normals(BMesh *bm, BMFace *face, int center_mode,
+                                                float offset, bool use_relative_offset)
+    {
+        return bms_face_poke_offset_impl(bm, face, center_mode, offset,
+                                         use_relative_offset, false);
     }
 
     /* Face-split-N. Finds the loops in `face` at vertices `v1` and `v2`, then
@@ -5611,17 +5634,23 @@ extern "C"
         return n;
     }
 
-    /* Run the `poke` BMOP over a face set and capture both output slots.
+    /* Shared body of the capturing `poke` entries: runs the `poke` BMOP over
+     * a face set and captures both output slots.
      *
      * The shim's `center_mode` follows the same convention as the
      * single-face poke shims (0 = MEAN, 1 = BOUNDS, 2 = MEAN_WEIGHTED);
      * it is translated here into the operator's native eCenterMode
-     * (MEAN_WEIGHTED = 0, MEAN = 1, BOUNDS = 2) before being forwarded. */
-    int bms_poke_out(BMesh *bm,
-                     BMFace **faces, int faces_len,
-                     int center_mode, float offset, bool use_relative_offset,
-                     BMVert **out_verts, int out_verts_cap, int *r_verts_len,
-                     BMFace **out_faces, int out_faces_cap, int *r_faces_len)
+     * (MEAN_WEIGHTED = 0, MEAN = 1, BOUNDS = 2) before being forwarded.
+     *
+     * When `refresh_normals` is true the input faces' normals are recomputed
+     * before the operator runs; when false the operator reads the face
+     * normals exactly as stored on the mesh. */
+    static int bms_poke_capture(BMesh *bm,
+                                BMFace **faces, int faces_len,
+                                int center_mode, float offset, bool use_relative_offset,
+                                bool refresh_normals,
+                                BMVert **out_verts, int out_verts_cap, int *r_verts_len,
+                                BMFace **out_faces, int out_faces_cap, int *r_faces_len)
     {
         /* MEAN_WEIGHTED = 0, MEAN = 1, BOUNDS = 2 in the operator's enum. */
         int native_center_mode;
@@ -5643,9 +5672,12 @@ extern "C"
          * the operator's post-exec normals pass, so a freshly-built face whose
          * normal was never computed would lift along a zero vector. Refresh the
          * input faces' normals up front so a non-zero offset takes effect. */
-        for (int i = 0; i < faces_len; ++i)
+        if (refresh_normals)
         {
-            BM_face_normal_update(faces[i]);
+            for (int i = 0; i < faces_len; ++i)
+            {
+                BM_face_normal_update(faces[i]);
+            }
         }
 
         BMOperator op;
@@ -5692,6 +5724,36 @@ extern "C"
 
         BMO_op_finish(bm, &op);
         return 0;
+    }
+
+    /* Run the `poke` BMOP over a face set and capture both output slots; the
+     * input faces' normals are recomputed first. See bms_poke_capture. */
+    int bms_poke_out(BMesh *bm,
+                     BMFace **faces, int faces_len,
+                     int center_mode, float offset, bool use_relative_offset,
+                     BMVert **out_verts, int out_verts_cap, int *r_verts_len,
+                     BMFace **out_faces, int out_faces_cap, int *r_faces_len)
+    {
+        return bms_poke_capture(bm, faces, faces_len,
+                                center_mode, offset, use_relative_offset,
+                                true,
+                                out_verts, out_verts_cap, r_verts_len,
+                                out_faces, out_faces_cap, r_faces_len);
+    }
+
+    /* As bms_poke_out, but the operator runs on the mesh's face normals
+     * exactly as stored: no normal update precedes it. */
+    int bms_poke_out_stored_normals(BMesh *bm,
+                                    BMFace **faces, int faces_len,
+                                    int center_mode, float offset, bool use_relative_offset,
+                                    BMVert **out_verts, int out_verts_cap, int *r_verts_len,
+                                    BMFace **out_faces, int out_faces_cap, int *r_faces_len)
+    {
+        return bms_poke_capture(bm, faces, faces_len,
+                                center_mode, offset, use_relative_offset,
+                                false,
+                                out_verts, out_verts_cap, r_verts_len,
+                                out_faces, out_faces_cap, r_faces_len);
     }
 
     bool bms_delete_geom(BMesh *bm,
