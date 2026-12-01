@@ -442,7 +442,13 @@ unsafe extern "C" {
     /// Marks each input face with `BM_ELEM_TAG`, then invokes BMesh's
     /// `extrude_face_region` operator.
     ///
-    /// Note: Originals are replaced by the duplicates (aka `use_keep_orig=false`)
+    /// `use_keep_orig` is passed as `false`, but with only faces in `geom` the
+    /// operator deletes nothing: it keeps the input faces, flipped, and builds
+    /// the walls beside them. This wrapper then kills every input face with
+    /// `BM_face_kill`, so the duplicates replace the originals. The walls keep
+    /// whatever they took from the flipped originals while those existed. The
+    /// pointers in `faces` dangle after a successful call. Nothing is killed
+    /// when the operator rejects the input.
     ///
     /// `use_normal_flip` is forwarded to the operator; when `true` it reverses
     /// the winding of the side (wall) faces built between the original boundary
@@ -457,7 +463,8 @@ unsafe extern "C" {
     ) -> bool;
 
     /// Convenience wrapper for [`bms_extrude_face_region_ex`] with
-    /// `use_normal_flip = false`.
+    /// `use_normal_flip = false`. Kills the input faces after the op the same
+    /// way, so the pointers in `faces` dangle after a successful call.
     ///
     /// Returns false if the operator rejected the input.
     pub fn bms_extrude_face_region(
@@ -475,9 +482,10 @@ unsafe extern "C" {
     /// it may be null when `edges_exclude_len == 0` to request no exclusions.
     /// `use_keep_orig` and `use_normal_flip` are forwarded to the operator.
     ///
-    /// Unlike [`bms_extrude_face_region_ex`], the input faces are not killed
-    /// after the op; deletion of selection-interior originals is left to the
-    /// operator under `use_keep_orig = false`.
+    /// Only faces are passed as `geom`, so the operator deletes nothing
+    /// whatever `use_keep_orig` says: the input faces stay, flipped, beside
+    /// the new walls. Unlike [`bms_extrude_face_region_ex`], this wrapper does
+    /// not kill the input faces after the op.
     ///
     /// Returns false if the operator rejected the input.
     ///
@@ -740,8 +748,10 @@ unsafe extern "C" {
     /// orientation from geometry adjacent to the extruded region rather than
     /// from the region's own averaged normal.
     ///
-    /// Unlike [`bms_extrude_face_region_ex`], the input faces are not killed
-    /// after the op; the surrounding geometry is left intact.
+    /// Only faces are passed as `geom`, so the operator deletes nothing
+    /// whatever `use_keep_orig` says: the input faces stay, flipped, beside
+    /// the new walls. Unlike [`bms_extrude_face_region_ex`], this wrapper does
+    /// not kill the input faces after the op.
     ///
     /// Returns false if the operator rejected the input.
     ///
@@ -792,12 +802,12 @@ unsafe extern "C" {
     /// slot alongside `use_keep_orig`. Tags each input face with `BM_ELEM_TAG`
     /// and passes them as the operator's `geom` input.
     ///
-    /// `skip_input_flip` only has an effect when `use_keep_orig` is true: the
-    /// kept-original cleanup may reverse the winding of the retained original
-    /// face, and `skip_input_flip` suppresses that flip so the original keeps
-    /// its incoming orientation. Both booleans are forwarded verbatim;
-    /// `use_normal_flip` is left at its operator default. No input faces are
-    /// killed by this wrapper.
+    /// Only faces are passed as `geom`, so the operator deletes nothing
+    /// whatever `use_keep_orig` says, and it reverses the winding of every
+    /// retained input face unless `skip_input_flip` is set. The flag therefore
+    /// takes effect with either `use_keep_orig` value. Both booleans are
+    /// forwarded verbatim; `use_normal_flip` is left at its operator default.
+    /// No input faces are killed by this wrapper.
     ///
     /// Returns false if the operator rejected the input.
     ///

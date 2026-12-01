@@ -1669,9 +1669,9 @@ extern "C"
      * This shim hardcodes `use_keep_orig=false` and additionally kills each
      * input face after the op completes — see the comment below for the
      * rationale. If you need access to `use_keep_orig=true` or to the
-     * "originals preserved alongside duplicates" behaviour BMesh exposes for
-     * isolated / boundary inputs, this shim is too opinionated; call
-     * `BMO_op_initf` directly or add a wider-surface helper.
+     * operator's own result, with the input faces kept beside their
+     * duplicates, this shim is too opinionated; call `BMO_op_initf` directly
+     * or add a wider-surface helper.
      *
      * `use_normal_flip` is forwarded verbatim to the operator. When true it
      * reverses the winding of the side (wall) faces built between the original
@@ -1711,14 +1711,16 @@ extern "C"
         BMO_op_exec(bm, &op);
         BMO_op_finish(bm, &op);
 
-        // BM_op_extrude_face_region with use_keep_orig=false only deletes
-        // selection-interior edges / verts / faces; isolated or boundary
-        // input faces are left in place alongside their duplicates. This
-        // shim normalises to a single "every input face is replaced by its
-        // duplicate" outcome by explicitly killing the original input faces
-        // here. BLI_mempool slots are stable across the op (the BMesh
-        // operator does not free anything we passed in via the input slot),
-        // so the pointers in `faces` are still live and safe to BM_face_kill.
+        // With only faces in `geom`, no edge enters the operator's delete
+        // decision, so it deletes nothing even under use_keep_orig=false: the
+        // input faces stay in place, flipped, beside their duplicates and the
+        // walls. This shim normalises to an "every input face is replaced by
+        // its duplicate" outcome by explicitly killing the original input
+        // faces here; the walls keep whatever orientation and attributes they
+        // took from the flipped originals. BLI_mempool slots are stable
+        // across the op (the BMesh operator does not free anything we passed
+        // in via the input slot), so the pointers in `faces` are still live
+        // and safe to BM_face_kill.
         for (int i = 0; i < faces_len; i++)
         {
             BM_face_kill(bm, faces[i]);
@@ -2278,17 +2280,13 @@ extern "C"
      * Extrude a region of faces, forwarding the operator's `skip_input_flip`
      * slot alongside `use_keep_orig`.
      *
-     * `skip_input_flip` only has an effect when `use_keep_orig` is true. With
-     * `use_keep_orig`, the operator's kept-original cleanup may reverse the
-     * winding of the retained original face; setting `skip_input_flip`
-     * suppresses that flip so the original keeps its incoming orientation.
-     * Both booleans are forwarded verbatim. `use_normal_flip` is left at its
-     * operator default.
-     *
      * Marks each input face with BM_ELEM_TAG and passes them as the operator's
-     * `geom` input. No input faces are killed after the op; deletion of
-     * selection-interior originals is left to the operator under
-     * use_keep_orig=false.
+     * `geom` input. With only faces in `geom`, the operator deletes nothing
+     * whatever `use_keep_orig` says, and it reverses the winding of every
+     * retained input face unless `skip_input_flip` is set; the flag therefore
+     * takes effect with either `use_keep_orig` value. Both booleans are
+     * forwarded verbatim. `use_normal_flip` is left at its operator default.
+     * No input faces are killed after the op.
      *
      * Returns true on success, false if the operator rejected the input.
      */

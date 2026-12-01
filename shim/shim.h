@@ -312,15 +312,19 @@ extern "C"
 
     /* Extrude a region of faces. Marks each input face with BM_ELEM_TAG, then  */
     /* invokes BMesh's `extrude_face_region` operator with use_keep_orig=false.  */
-    /* `use_normal_flip` is forwarded to the operator; when true it reverses the */
-    /* winding of the side (wall) faces built between the original boundary and  */
-    /* the lifted duplicate. Returns true on success, false if the operator     */
-    /* rejected the input. */
+    /* Only faces are passed as `geom`, so the operator deletes nothing: it      */
+    /* keeps the input faces (flipping their winding) and builds the walls      */
+    /* beside them. The shim then kills every input face with BM_face_kill,     */
+    /* leaving the duplicates and the walls, which were built while the flipped  */
+    /* originals were present. `use_normal_flip` is forwarded to the operator;   */
+    /* when true it reverses the winding of the side (wall) faces built between  */
+    /* the original boundary and the lifted duplicate. Returns true on success, */
+    /* false if the operator rejected the input (nothing is killed then). */
     bool bms_extrude_face_region_ex(BMesh *bm, BMFace **faces, int faces_len,
                                     bool use_normal_flip);
 
     /* Convenience wrapper for bms_extrude_face_region_ex with                   */
-    /* use_normal_flip=false. */
+    /* use_normal_flip=false; it kills the input faces after the op the same way.*/
     bool bms_extrude_face_region(BMesh *bm, BMFace **faces, int faces_len);
 
     /* Extrude a region of faces, forwarding the operator's `edges_exclude` set. */
@@ -330,10 +334,11 @@ extern "C"
     /* split off into the extruded region (their adjacent geometry stays joined  */
     /* to the original). `edges_exclude` may be null with edges_exclude_len == 0 */
     /* to request no exclusions. `use_keep_orig` and `use_normal_flip` are        */
-    /* forwarded to the operator. Unlike bms_extrude_face_region_ex, the input    */
-    /* faces are not killed after the op; deletion of selection-interior          */
-    /* originals is left to the operator under use_keep_orig=false. Returns true  */
-    /* on success, false if the operator rejected the input. */
+    /* forwarded to the operator. Only faces are passed as `geom`, so the         */
+    /* operator deletes nothing whatever `use_keep_orig` says: the input faces    */
+    /* stay, flipped, beside the new walls. Unlike bms_extrude_face_region_ex,    */
+    /* the shim does not kill the input faces after the op. Returns true on       */
+    /* success, false if the operator rejected the input. */
     bool bms_extrude_face_region_exclude(BMesh *bm,
                                          BMFace **faces, int faces_len,
                                          BMEdge **edges_exclude, int edges_exclude_len,
@@ -449,10 +454,11 @@ extern "C"
     /* `use_normal_flip`, and `use_normal_from_adjacent` are forwarded to the     */
     /* operator. When `use_normal_from_adjacent` is true, the side (wall) faces   */
     /* take their orientation from geometry adjacent to the extruded region       */
-    /* rather than from the region's own averaged normal. Unlike                  */
-    /* bms_extrude_face_region_ex, the input faces are not killed after the op;   */
-    /* the surrounding geometry is left intact. Returns true on success, false    */
-    /* if the operator rejected the input. */
+    /* rather than from the region's own averaged normal. Only faces are passed   */
+    /* as `geom`, so the operator deletes nothing whatever `use_keep_orig` says:  */
+    /* the input faces stay, flipped, beside the new walls. Unlike                */
+    /* bms_extrude_face_region_ex, the shim does not kill the input faces after   */
+    /* the op. Returns true on success, false if the operator rejected the input. */
     bool bms_extrude_face_region_normal_from_adjacent(BMesh *bm,
                                                       BMFace **faces, int faces_len,
                                                       bool use_keep_orig,
@@ -481,13 +487,13 @@ extern "C"
 
     /* Extrude a region of faces, forwarding the operator's `skip_input_flip`     */
     /* slot alongside `use_keep_orig`. Marks each input face with BM_ELEM_TAG and */
-    /* passes them as the operator's `geom` input. `skip_input_flip` only has an  */
-    /* effect when `use_keep_orig` is true: the kept-original cleanup may reverse */
-    /* the winding of the retained original face, and `skip_input_flip` suppresses*/
-    /* that flip so the original keeps its incoming orientation. Both booleans    */
-    /* are forwarded verbatim; `use_normal_flip` is left at its operator default. */
-    /* No input faces are killed after the op. Returns true on success, false if  */
-    /* the operator rejected the input. */
+    /* passes them as the operator's `geom` input. Only faces are passed, so the  */
+    /* operator deletes nothing whatever `use_keep_orig` says, and it reverses    */
+    /* the winding of every retained input face unless `skip_input_flip` is set; */
+    /* the flag therefore takes effect with either `use_keep_orig` value. Both    */
+    /* booleans are forwarded verbatim; `use_normal_flip` is left at its operator */
+    /* default. The shim does not kill the input faces after the op. Returns true */
+    /* on success, false if the operator rejected the input. */
     bool bms_extrude_face_region_skip_input_flip(BMesh *bm,
                                                  BMFace **faces, int faces_len,
                                                  bool use_keep_orig,
